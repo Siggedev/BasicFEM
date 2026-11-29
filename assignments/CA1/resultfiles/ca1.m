@@ -8,34 +8,19 @@ addpath(genpath("assignments\CA1"))
 
 %% Solve FE problem and plot temperature distribution
 clc
-close all
-
-% Dimensions
-
-% Widths
-w_1 = 1.2; % [m]
-w_2 = 0.2; % [m]
-w_3 = 0.4; % [m]
-
-% Heights
-h_1 = 0.25; % [m]
-h_2 = 0.5;  % [m]
-h_3 = 0.05; % [m]
-h_4 = 0.5;  % [m] 
-
-% Radius
-r = 0.1;    % [m] Heat source radius
+close all 
 
 % Input parameters
+r = 0.1;    % [m] Heat source radius
 T_room = 20; % [C] Room temperature
 T_out = -10; % [C] Outside temperature
 Q_h = 200; % [W/m] Heat source
 q_2 = - Q_h / (2*r*pi); % [W/m2] Heat flux in q_2
 
 % Heat conductivity 
-k_floor_tiles = 1.0;     % [W/mC]
-k_floor_structure = 2.0; % [W/mC]
-k_wall_structure = 0.1;  % [W/mC]
+k_floor_tiles       = 1.0; % [W/mC]
+k_floor_structure   = 2.0; % [W/mC]
+k_wall_structure    = 0.1; % [W/mC]
 
 % Heat model
 floormesh_tria_path = fullfile("assignments", "CA1", "inputdata", "floormesh_tria.inp");
@@ -47,8 +32,9 @@ node_coordinates,   ... % Where each node is
 element_sets,       ... % Groups of elements (regions)
 facet_sets,         ... % Groups of edges, as element–facet pairs (boundary pieces)
 node_sets,          ... % Groups of nodes (boundary points)
-element_type        ... 
-] = read_mesh(floormesh_tria_path);
+element_type        ... % Triangular or Quadrilateral 
+] = read_mesh(floormesh_quad_path);
+
 
 switch element_type
     case "LinearTriangle"
@@ -57,22 +43,24 @@ switch element_type
         nquadpoints = 2;
 end
 
-
+% Number of DOFs 
 ndofs = size(node_coordinates, 2);
 
-% Ka = f
+% Initiate matrices for Ka = f
 K = spalloc(ndofs, ndofs, 10*ndofs);
 f = zeros(ndofs, 1);
 a = zeros(ndofs, 1); 
 
+% Number of elements
 number_elements = size(element_nodes, 2); 
 
+% Allocated heat conductivity for each element
 k_el = zeros(number_elements, 1);
 k_el(element_sets{"tiles"}) = k_floor_tiles;
 k_el(element_sets{"floorstructure"}) = k_floor_structure;
 k_el(element_sets{"wallstructure"}) = k_wall_structure;
 
-
+% Create K and f matrix to solve a
 for i = 1:number_elements
 
     element_node_ids = element_nodes(:, i);          % Element node ids
@@ -211,8 +199,27 @@ nquadpoints, ...
 q, ...
 "tilesurface" );
 
-fprintf()
+Q_wallsurface = calculate_total_heat_flux( ...
+    facet_sets, ...
+    element_nodes, ...
+    element_type, ...
+    node_coordinates, ...
+    nquadpoints, ...
+    q, ...
+    "wallsurface" );
 
+Q_outsurface = calculate_total_heat_flux( ...
+    facet_sets, ...
+    element_nodes, ...
+    element_type, ...
+    node_coordinates, ...
+    nquadpoints, ...
+    q, ...
+    "outsurface" );
+
+fprintf("Total heat flux thourgh the floor tiles: %.3f W/m\n", Q_tilesurface)
+fprintf("Total heat flux from the room into the wall: %.3f W/m\n", Q_wallsurface)
+fprintf("Total heat flux from the wall out into the outsurface: %.3f W/m\n", Q_outsurface)
 
 
 
