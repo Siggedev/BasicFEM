@@ -26,7 +26,7 @@ k_wall_structure    = 0.1; % [W/mC]
 floormesh_tria_path = fullfile("assignments", "CA1", "inputdata", "floormesh_tria.inp");
 floormesh_quad_path = fullfile("assignments", "CA1", "inputdata", "floormesh_quad.inp");
 
-floormesh_path = floormesh_tria_path;
+floormesh_path = floormesh_quad_path;
 
 % Output from mesh
 [element_nodes,     ... % Which nodes belong to each element (connectivity)
@@ -82,7 +82,7 @@ for i = 1:number_elements
         case "BilinearQuadrilateral"
             [Ke, fe] = bilinear_quadrilateral_heat_element(D, 0, coords, nquadpoints);
         otherwise
-            error("bruh you dumb a shiieet")
+            error("Unknown element type")
     end
 
     edofs = element_node_ids;                   % For scalar problems, we use same numbering of nodes and dofs
@@ -95,12 +95,6 @@ dofs_outside = node_sets{"outsurface"};
 
 % Dirichlet boundaries
 constrained_dofs = union(dofs_roomside, dofs_outside);
-
-% Neumann boundaries
-neumann_dofs = node_sets{"hole"};
-
-% Solve the equation system via partitioning
-cdofs = constrained_dofs;
 
 a(dofs_roomside) = T_room;
 a(dofs_outside)  = T_out;
@@ -123,7 +117,7 @@ for i = 1:size(hole_facets, 2)
         case "BilinearQuadrilateral"
             f_neumann(enods) = f_neumann(enods) + bilinear_quadrilateral_heat_neumann(q_2, coords, facet_nr, nquadpoints);
         otherwise
-            error("bruh you dumb a shiieet")
+            error("Unknown element type")
     end
 
 
@@ -131,19 +125,27 @@ end
 
 
 f = f + f_neumann;                  % Add flux to the neumann DOFs
-fdofs = setdiff(1:ndofs, cdofs);    % The rest are unknown -> free to change
+fdofs = setdiff(1:ndofs, constrained_dofs);    % The rest are unknown -> free to change
 
 % Solve for the unknown DOFs: af = Kff^{-1} * (ff - Kfc * ac)
-af = K(fdofs, fdofs) \ (f(fdofs) - K(fdofs, cdofs) * a(cdofs));
+af = K(fdofs, fdofs) \ (f(fdofs) - K(fdofs, constrained_dofs) * a(constrained_dofs));
 
 a(fdofs) = af;
 
 %% PLOT TEMPERATURE DISTRUBUTION
-figure()
-hold on
+switch element_type
+    case "LinearTriangle"
+        title_ = "Triangular Mesh";
+    case "BilinearQuadrilateral"
+        title_ = "Quadrilateral mesh";
+end
+figure
 ae = get_element_dofs(element_nodes, a, 1);
 [ex, ey] = get_element_coordinates(element_nodes, node_coordinates, element_type);
 fill(ex, ey, ae);
+title("Temperature Distribution: " + title_)
+xlabel("w [m]")
+ylabel("h [m]")
 axis equal;
 colorbar
 %% 
@@ -174,7 +176,7 @@ for i = 1:number_elements
         case "BilinearQuadrilateral"
             q(:,i) = bilinear_quadrilateral_heat_flux(D, coords, ae(:,i), 1);
         otherwise
-            error("bruh you dumb a shiieet")
+            error("Unknown element type")
     end
 end
 
@@ -186,7 +188,14 @@ U = q(1,:);
 V = q(2,:);
 
 %% PLOT FLUX IN EACH ELEMENT
-quiver(X, Y, U, V, 'r', AutoScaleFactor=1.1)
+figure
+hold on
+fill(ex, ey, 'w', 'EdgeAlpha', 0.3);
+quiver(X, Y, U, V, 'r')
+title("Heat Flux: " + title_)
+xlabel("w [m]")
+ylabel("h [m]")
+axis equal
 hold off
 
 %%
@@ -215,7 +224,7 @@ nquadpoints, ...
 q, ...
 "outsurface");
 
-fprintf("Total heat flux thourgh the floor tiles: %.3f W/m\n", Q_tilesurface)
+fprintf("Total heat flux through the floor tiles: %.3f W/m\n", Q_tilesurface)
 fprintf("Total heat flux from the room into the wall: %.3f W/m\n", Q_wallsurface)
 fprintf("Total heat flux from the wall out into the outsurface: %.3f W/m\n", Q_outsurface)
 

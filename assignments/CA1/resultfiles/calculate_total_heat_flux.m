@@ -7,9 +7,9 @@ function Q = calculate_total_heat_flux( ...
     % Output from mesh
     [element_nodes,     ... % Which nodes belong to each element (connectivity)
     node_coordinates,   ... % Where each node is
-    element_sets,       ... % Groups of elements (regions)
+    ~,       ... % Groups of elements (regions)
     facet_sets,         ... % Groups of edges, as element–facet pairs (boundary pieces)
-    node_sets,          ... % Groups of nodes (boundary points)
+    ~,          ... % Groups of nodes (boundary points)
     element_type        ... % Triangular or Quadrilateral 
     ] = read_mesh(floor_mesh_path);
     
