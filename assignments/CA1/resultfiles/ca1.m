@@ -26,6 +26,8 @@ k_wall_structure    = 0.1; % [W/mC]
 floormesh_tria_path = fullfile("assignments", "CA1", "inputdata", "floormesh_tria.inp");
 floormesh_quad_path = fullfile("assignments", "CA1", "inputdata", "floormesh_quad.inp");
 
+floormesh_path = floormesh_tria_path;
+
 % Output from mesh
 [element_nodes,     ... % Which nodes belong to each element (connectivity)
 node_coordinates,   ... % Where each node is
@@ -33,9 +35,9 @@ element_sets,       ... % Groups of elements (regions)
 facet_sets,         ... % Groups of edges, as element–facet pairs (boundary pieces)
 node_sets,          ... % Groups of nodes (boundary points)
 element_type        ... % Triangular or Quadrilateral 
-] = read_mesh(floormesh_quad_path);
+] = read_mesh(floormesh_path);
 
-
+% Set amount of quadrilateral points
 switch element_type
     case "LinearTriangle"
         nquadpoints = 1;
@@ -54,7 +56,7 @@ a = zeros(ndofs, 1);
 % Number of elements
 number_elements = size(element_nodes, 2); 
 
-% Allocated heat conductivity for each element
+% Allocated heat conductivity for each element where conductivity are given
 k_el = zeros(number_elements, 1);
 k_el(element_sets{"tiles"}) = k_floor_tiles;
 k_el(element_sets{"floorstructure"}) = k_floor_structure;
@@ -98,7 +100,7 @@ constrained_dofs = union(dofs_roomside, dofs_outside);
 neumann_dofs = node_sets{"hole"};
 
 % Solve the equation system via partitioning
-cdofs = constrained_dofs; % Dofs with known temperature, so constrain them!
+cdofs = constrained_dofs;
 
 a(dofs_roomside) = T_room;
 a(dofs_outside)  = T_out;
@@ -127,11 +129,11 @@ for i = 1:size(hole_facets, 2)
 
 end
 
-% f(neumann_dofs) = q_2;
-f = f + f_neumann;
+
+f = f + f_neumann;                  % Add flux to the neumann DOFs
 fdofs = setdiff(1:ndofs, cdofs);    % The rest are unknown -> free to change
 
-% Solve for the unknown dofs: af = Kff^{-1} * (ff - Kfc * ac)
+% Solve for the unknown DOFs: af = Kff^{-1} * (ff - Kfc * ac)
 af = K(fdofs, fdofs) \ (f(fdofs) - K(fdofs, cdofs) * a(cdofs));
 
 a(fdofs) = af;
@@ -188,34 +190,30 @@ quiver(X, Y, U, V, 'r', AutoScaleFactor=1.1)
 hold off
 
 %%
+
+% ==========================================================
+% Calculate the total heat flux for boundary segment 3,4 & 6
+% ==========================================================
+
 clc
 
 Q_tilesurface = calculate_total_heat_flux( ...
-facet_sets, ...
-element_nodes, ...
-element_type, ...
-node_coordinates, ...
+floormesh_path, ...
 nquadpoints, ...
 q, ...
-"tilesurface" );
+"tilesurface");
 
 Q_wallsurface = calculate_total_heat_flux( ...
-    facet_sets, ...
-    element_nodes, ...
-    element_type, ...
-    node_coordinates, ...
-    nquadpoints, ...
-    q, ...
-    "wallsurface" );
+floormesh_path, ...
+nquadpoints, ...
+q, ...
+"wallsurface");
 
 Q_outsurface = calculate_total_heat_flux( ...
-    facet_sets, ...
-    element_nodes, ...
-    element_type, ...
-    node_coordinates, ...
-    nquadpoints, ...
-    q, ...
-    "outsurface" );
+floormesh_path, ...
+nquadpoints, ...
+q, ...
+"outsurface");
 
 fprintf("Total heat flux thourgh the floor tiles: %.3f W/m\n", Q_tilesurface)
 fprintf("Total heat flux from the room into the wall: %.3f W/m\n", Q_wallsurface)
