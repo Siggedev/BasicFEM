@@ -17,7 +17,7 @@ T_out = -10; % [C] Outside temperature
 Q_h = 200; % [W/m] Heat source
 q_2 = - Q_h / (2*r*pi); % [W/m2] Heat flux in q_2
 
-% Heat conductivity 
+% Heat conductivity
 k_floor_tiles       = 1.0; % [W/mC]
 k_floor_structure   = 2.0; % [W/mC]
 k_wall_structure    = 0.1; % [W/mC]
@@ -26,6 +26,7 @@ k_wall_structure    = 0.1; % [W/mC]
 floormesh_tria_path = fullfile("assignments", "CA1", "inputdata", "floormesh_tria.inp");
 floormesh_quad_path = fullfile("assignments", "CA1", "inputdata", "floormesh_quad.inp");
 
+% Input path
 floormesh_path = floormesh_quad_path;
 
 % Output from mesh
@@ -56,7 +57,7 @@ a = zeros(ndofs, 1);
 % Number of elements
 number_elements = size(element_nodes, 2); 
 
-% Allocated heat conductivity for each element where conductivity are given
+% Allocate heat conductivity for each element where conductivity are given
 k_el = zeros(number_elements, 1);
 k_el(element_sets{"tiles"}) = k_floor_tiles;
 k_el(element_sets{"floorstructure"}) = k_floor_structure;
@@ -85,24 +86,32 @@ for i = 1:number_elements
             error("Unknown element type")
     end
 
-    edofs = element_node_ids;                   % For scalar problems, we use same numbering of nodes and dofs
+    edofs = element_node_ids;                   
     K(edofs, edofs) = K(edofs, edofs) + Ke;     % Add stiffness contribution to global matrix
     f(edofs) = f(edofs) + fe;                   % Add load vector contribution to global vector
 end
 
+% Set roomside DOFs
+% Make the tile and wall surface to union in order to not duplicate corner DOFs
 dofs_roomside = union(node_sets{"tilesurface"}, node_sets{"wallsurface"});
+
+% Set outside DOFs
 dofs_outside = node_sets{"outsurface"};
 
 % Dirichlet boundaries
 constrained_dofs = union(dofs_roomside, dofs_outside);
 
+% Allocate the given temperatures
 a(dofs_roomside) = T_room;
 a(dofs_outside)  = T_out;
 
+% Extract facets where the flux source is located
 hole_facets = facet_sets{"hole"};
 
+% Create f matrix for inserting neumann contribution
 f_neumann = zeros(ndofs, 1);
 
+% Solve neumann contributions, loop through each element
 for i = 1:size(hole_facets, 2)
     
     element_nr = hole_facets(1, i);
@@ -110,7 +119,8 @@ for i = 1:size(hole_facets, 2)
 
     enods = element_nodes(:, element_nr);
     coords = node_coordinates(:, enods);
-
+    
+    % Solve neumann
     switch element_type
         case "LinearTriangle"
             f_neumann(enods) = f_neumann(enods) + linear_triangle_heat_neumann(q_2, coords, facet_nr, nquadpoints);
@@ -123,13 +133,16 @@ for i = 1:size(hole_facets, 2)
 
 end
 
+% Add flux to the neumann DOFs
+f = f + f_neumann;            
 
-f = f + f_neumann;                  % Add flux to the neumann DOFs
-fdofs = setdiff(1:ndofs, constrained_dofs);    % The rest are unknown -> free to change
+% The rest are unknown -> free to change
+fdofs = setdiff(1:ndofs, constrained_dofs);    
 
 % Solve for the unknown DOFs: af = Kff^{-1} * (ff - Kfc * ac)
 af = K(fdofs, fdofs) \ (f(fdofs) - K(fdofs, constrained_dofs) * a(constrained_dofs));
 
+% Allocate the solved temperatures into the a matrix
 a(fdofs) = af;
 
 %% PLOT TEMPERATURE DISTRUBUTION
@@ -148,15 +161,12 @@ xlabel("w [m]")
 ylabel("h [m]")
 axis equal;
 colorbar
-%% 
-
-% ==========================================================
-% calculate and plot heat flux in the center of each element
-% ==========================================================
+%%  calculate and plot heat flux in the center of each element
 
 % Heat flux matrix
 q = zeros(2, number_elements);
 
+% Calculate center flux for each element
 for i = 1:number_elements
 
     element_node_ids = element_nodes(:, i);          % Element node ids
@@ -168,7 +178,6 @@ for i = 1:number_elements
         error("conductivity cant be zero")
     end
     D = k * eye(2);
-
     
     switch element_type
         case "LinearTriangle"
@@ -180,14 +189,18 @@ for i = 1:number_elements
     end
 end
 
+%% PLOT FLUX IN EACH ELEMENT
 [ex, ey] = get_element_coordinates(element_nodes, node_coordinates, element_type);
 
+% Vector anchor coordinates
 X = mean(ex);
 Y = mean(ey);
+
+% Vector scalars
 U = q(1,:);
 V = q(2,:);
 
-%% PLOT FLUX IN EACH ELEMENT
+% Plot
 figure
 hold on
 fill(ex, ey, 'w', 'EdgeAlpha', 0.3);
@@ -198,13 +211,8 @@ ylabel("h [m]")
 axis equal
 hold off
 
-%%
-
-% ==========================================================
-% Calculate the total heat flux for boundary segment 3,4 & 6
-% ==========================================================
-
-clc
+%% Calculate the total heat flux for boundary segment 3,4 & 6
+% See function @calculate_total_heat_flux
 
 Q_tilesurface = calculate_total_heat_flux( ...
 floormesh_path, ...
