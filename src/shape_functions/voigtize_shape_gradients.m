@@ -25,12 +25,21 @@ function Be = voigtize_shape_gradients(dNdx)
     % using symbolic dNdx also
     Be = zeros(k, dim * num, "like", dNdx);
     
-    for j = 1 : dim * num
-        modulus = mod(j, dim);
+    n = 1;
+    c = 1;
 
-        if modulus == 0
-            Bi = zeros(dim, dim);
+    for j = 1 : dim * num
+        dMdx = zeros(dim, dim, "like", dNdx);
+
+        dMdx(c, :) = dNdx(:, n);
+
+        Be(:,j) = tovoigt_strain(dMdx);
         
-        
+        if mod(j,dim) == 0
+            n = n + 1;
+            c = 1;
+        else
+            c = c + 1;
+        end
     end
 end
