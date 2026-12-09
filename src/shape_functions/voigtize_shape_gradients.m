@@ -24,4 +24,13 @@ function Be = voigtize_shape_gradients(dNdx)
     % This preallocation is equivalent to zeros(k, dim*num), but supports 
     % using symbolic dNdx also
     Be = zeros(k, dim * num, "like", dNdx);
+    
+    for j = 1 : dim * num
+        modulus = mod(j, dim);
+
+        if modulus == 0
+            Bi = zeros(dim, dim);
+        
+        
+    end
 end
