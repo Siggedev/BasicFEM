@@ -32,9 +32,9 @@ function [Ke, fe] = bilinear_quadrilateral_heat_element(D, b, coords, nquadpoint
         
         J = calculate_jacobian(dNdxi, coords);
 
-        B = J' \ dNdxi;
+        dNdx = J' \ dNdxi;
 
-        Ke = Ke + B' * D * B * det(J) * w;
+        Ke = Ke + dNdx' * D * dNdx * det(J) * w;
 
         fe = fe + N' * b * det(J) * w;
 

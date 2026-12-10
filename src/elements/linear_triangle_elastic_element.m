@@ -12,4 +12,31 @@ function [Ke, fe] = linear_triangle_elastic_element(D, b, coords, nquadpoints)
 % Outputs
 % * Ke: [6,6] - the element stiffness matrix
 % * fe: [6,1] - the element load vector (due to body load)
+
+    [weights, points] = triangle_quadrature(nquadpoints);
+
+    Ke = zeros(6,6);
+    fe = zeros(6,1);
+
+    for i = 1:nquadpoints
+        
+        xi = points(:,i);
+        w_q = weights(i);
+
+        N = linear_triangle_reference_shape_values(xi);
+
+        dNdxi = linear_triangle_reference_shape_gradients(xi);
+
+        J = calculate_jacobian(dNdxi, coords);
+        
+        dNdx = J' \ dNdxi;
+
+        M = vectorize_shape_values(N, 2);
+        Be = voigtize_shape_gradients(dNdx);
+
+        Ke = Ke + Be' * D * Be * det(J) * w_q;
+
+        fe = fe + M' * b * det(J) * w_q;
+    
+    end
 end

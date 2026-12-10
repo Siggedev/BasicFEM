@@ -1,4 +1,4 @@
-function q = linear_triangle_heat_flux(D, coords, ae, nquadpoints)
+    function q = linear_triangle_heat_flux(D, coords, ae, nquadpoints)
 % q = linear_triangle_heat_flux(D, coords, ae, nquadpoints)
 % Calculate the flux in each quadrature point for a linear triangle
 % Inputs: D [2,2]       - conductivity tensor

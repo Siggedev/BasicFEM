@@ -22,4 +22,31 @@ function fe = linear_triangle_elastic_neumann(t, tn, coords, facetnr, nquadpoint
     elseif ~isscalar(nquadpoints)
         error("nquadpoints must be a scalar integer")
     end
+
+    
+    [weights, points] = line_quadrature(nquadpoints);
+
+    fe = zeros(6,1);
+
+    for i = 1:nquadpoints
+        
+        xi_1d = points(:,i);
+        w_q = weights(i);
+
+        xi_2D = triangle_facet_coords(xi_1d, facetnr);
+
+        N = linear_triangle_reference_shape_values(xi_2D);
+        dN_dxi = linear_triangle_reference_shape_gradients(xi_2D);
+        
+        M = vectorize_shape_values(N, 2);
+        J = calculate_jacobian(dN_dxi, coords);
+
+        nw = triangle_facet_weighted_normal(J, facetnr);
+        nhat = nw/norm(nw);
+         
+        t_total = t + tn * nhat;
+        
+        fe = fe + M' * t_total * norm(nw) * w_q;
+
+    end
 end

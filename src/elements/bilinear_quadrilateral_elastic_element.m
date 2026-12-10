@@ -13,4 +13,32 @@ function [Ke, fe] = bilinear_quadrilateral_elastic_element(D, b, coords, nquadpo
 % Outputs
 % * Ke: [8,8] - the element stiffness matrix
 % * fe: [8,1] - the element load vector (due to body load)
+    
+    [weights, points] = quadrilateral_quadrature(nquadpoints);
+    
+    
+    Ke = zeros(8,8);
+    fe = zeros(8, 1);
+    
+    for i = 1:nquadpoints^2
+    
+        xi = points(:, i);
+        w = weights(i);
+    
+        N = bilinear_quadrilateral_reference_shape_values(xi);
+    
+        dNdxi = bilinear_quadrilateral_reference_shape_gradients(xi);
+    
+        J = calculate_jacobian(dNdxi, coords);
+    
+        dNdx = J' \ dNdxi;
+
+        M = vectorize_shape_values(N, 2);
+        Be = voigtize_shape_gradients(dNdx);
+    
+        Ke = Ke + Be' * D * Be * det(J) * w;
+    
+        fe = fe + M' * b * det(J) * w;
+    
+    end
 end
