@@ -8,12 +8,12 @@ addpath(genpath("assignments\CA2"))
 mesh_path = "Slepner-full-model.inp";
 
 % Output from mesh
-[element_nodes,     ... % Which nodes belong to each element (connectivity)
+[element_nodes,         ... % Which nodes belong to each element (connectivity)
     node_coordinates,   ... % Where each node is
     element_sets,       ... % Groups of elements (regions)
     facet_sets,         ... % Groups of edges, as element–facet pairs (boundary pieces)
     node_sets,          ... % Groups of nodes (boundary points)
-    element_type        ... % Triangular or Quadrilateral 
+    element_type        ... % 
     ] = read_mesh(mesh_path);
 
 
@@ -34,7 +34,8 @@ p = rho * g * h;    % [Pa] Pressure
 b = [0;0];          % [N/m2] Body force
 
 % Number of nodes
-% Each node has 2 DOFs
+% Each node has 2 DOFs, u is a vector with displacements
+% in y and x direction
 ndofs = 2 * size(node_coordinates, 2);
 
 % Initiate matrices for Ka = f
@@ -59,10 +60,10 @@ for i = 1:number_elements
     
     % Node ids
     enods = element_nodes(:,i);
-
+    
     % 4 nodes, each node has 2 DOFs
     num_element_dofs = 2 * size(enods, 1);
-
+    
     % Node n has 2n-1 and 2n 
     edofs_x = 2 * enods - 1;
     edofs_y = 2 * enods;
@@ -92,7 +93,7 @@ pressure_facet = facet_sets{"PRESSURE"};
 pressure_element_numbers = pressure_facet(1,:);
 pressure_facet_numbers = pressure_facet(2,:);
 
-fe_neumann = zeros(8,1)
+fe_neumann = zeros(8,1);
 
 % Loop over pressure elements
 for i = 1:length(pressure_element_numbers)
@@ -100,7 +101,7 @@ for i = 1:length(pressure_element_numbers)
     % Pre allocate edofs
     edofs = zeros(1,8);
 
-    element_nr      = pressure_element_numbers(i);
+    element_nr = pressure_element_numbers(i);
     facet_nr  = pressure_facet_numbers(i);
     
     % Get node numbers for element
@@ -129,12 +130,12 @@ for i = 1:length(pressure_element_numbers)
 
 end
 
+
 %% Dirichlet conditions
-
+clc
 % Node ids on the END 1, 2, 3
-enods = node_sets{"ENDS"}
+enods = node_sets{"ENDS"};
 
-cdofs = zeros(1,8);
 num_element_dofs = 2 * size(enods, 1);
 
 edofs_x = 2 * enods - 1;
@@ -142,9 +143,64 @@ edofs_y = 2 * enods;
 cdofs(1:2:num_element_dofs) = edofs_x;
 cdofs(2:2:num_element_dofs) = edofs_y;
 
-% Free dofs
+% Free DOFs
 fdofs = setdiff(1:ndofs, cdofs);
 
-a(cdofs) = 0;
+% Prescribed Dirichlet BC
+% In this course, symmetry lines are always aligned with the x/y axes
+% Each condition is one fixed DOF
+ac = 0;
+a(cdofs) = ac;
 
-a(fdofs) = K(fdofs, fdofs) \ 
+% Solve a for free DOFs
+a(fdofs) = K(fdofs, fdofs) \ (f(fdofs) - K(fdofs, cdofs) * a(cdofs));
+
+rnodes = node_sets{"ENDS"};
+rxdofs = 2 * rnodes - 1;
+rydofs = 2 * rnodes;
+
+F_x = sum(K(rxdofs,:) * a - f(rxdofs));
+F_y = sum(K(rydofs,:) * a - f(rydofs));
+
+fprintf("F_x = %.3e N\nF_y = %.3e N\n", F_x, F_y)
+
+
+%% Calculate VON MISES
+clc
+
+svm_el = zeros(number_elements, 1);
+
+for i = 1:number_elements
+    
+    % Element node numbers for element i
+    enods = element_nodes(:, i);
+    
+    % 2 DOFs per node
+    num_element_dofs = 2 * size(enods, 1);
+    
+    % Allocate DOFs [x, y, x, y .....]
+    edofs_x = 2 * enods - 1;
+    edofs_y = 2 * enods;
+    edofs(1:2:num_element_dofs) = edofs_x;
+    edofs(2:2:num_element_dofs) = edofs_y;
+    
+    % Node coordinates
+    coords = node_coordinates(:,enods);
+    
+    % Calculate the stresses for the quadrature points
+    sig_qp = bilinear_quadrilateral_elastic_stress(D, coords, a(edofs), nquadpoints);
+    
+    
+    sig_qp_vonmises = zeros(1, size(sig_qp, 2));
+    for n = 1:size(sig_qp, 2);
+        % Calculate the von Mises stress given the stress sigma in Voigt notation
+        sig_qp_vonmises(n) = vonmises(sig_qp(:, n));
+    end
+    
+
+    sig_mean = mean(sig_qp_vonmises);
+
+    svm_el(i) = sig_mean;
+    
+end
+
